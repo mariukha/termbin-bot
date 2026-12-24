@@ -1,0 +1,21 @@
+[Unit]
+Description=Termbin Telegram bot
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=termbin-bot
+WorkingDirectory=/opt/termbin-bot
+EnvironmentFile=/opt/termbin-bot/.env
+Environment=XDG_CACHE_HOME=/var/cache/termbin-bot
+CacheDirectory=termbin-bot
+ExecStart=/opt/termbin-bot/venv/bin/python bot.py
+Restart=always
+RestartSec=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

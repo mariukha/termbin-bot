@@ -1,87 +1,77 @@
-# Termbin + AI Telegram Bot
+# termbin-bot
 
-A Telegram bot that combines text sharing via [termbin.com](https://termbin.com) with AI chat, OCR, and voice features.
+A Telegram bot that turns messages into [termbin.com](https://termbin.com) links. It also reads text from photos, writes down voice messages, reads text aloud and can pass your questions to a language model.
 
-## Features
+| You send | You get |
+|---|---|
+| text | a termbin.com link |
+| a photo | the text on it |
+| a voice message | a transcript |
+| `/tts <text>` | an audio file |
+| `/ai` | a chat with a language model, until `/quit` |
 
-- **Termbin Mode** (default): Send any text and get a shareable termbin.com link
-- **AI Mode**: Chat with Llama 3.1 8B for coding help and Q&A
-- **OCR**: Extract text from photos (multi-language)
-- **Voice-to-Text**: Send voice messages to get transcription (Whisper)
-- **Text-to-Speech**: `/tts <text>` to generate audio (auto language detection)
+In a `/ai` chat, photos and voice messages go to the model as well. A photo's caption is used as the question.
 
-## Commands
+Everything on termbin.com can be opened by anyone with the link, so don't send it anything secret.
 
-| Command | Description |
-|---------|-------------|
-| `/start` | Show help message |
-| `/ai` | Enter AI mode |
-| `/quit` | Exit AI mode, return to Termbin |
-| `/tts <text>` | Convert text to speech |
+## Run it
 
-## Local Setup
-
-### 1. Get API Keys
-
-- **Telegram Bot Token**: Get from [@BotFather](https://t.me/BotFather)
-- **OpenRouter API Key**: Get from [openrouter.ai](https://openrouter.ai/keys)
-
-### 2. Install Dependencies
+You need Python 3.10+, Tesseract, ffmpeg and a bot token from [@BotFather](https://t.me/BotFather).
 
 ```bash
 # macOS
 brew install tesseract tesseract-lang ffmpeg
-pip install -r requirements.txt
-```
+# Debian, Ubuntu
+sudo apt install tesseract-ocr tesseract-ocr-{eng,ukr,pol,rus,deu} ffmpeg
 
-### 3. Run the Bot
-
-```bash
-export TERMBIN_BOT_TOKEN="your_telegram_bot_token"
-export OPENROUTER_API_KEY="your_openrouter_api_key"
-python3 bot.py
-```
-
-## Deploy to Google Cloud VM
-
-### 1. Create VM Instance
-
-- Go to [Google Cloud Console](https://console.cloud.google.com)
-- Create a new VM (e2-small or higher recommended)
-- Choose Ubuntu 22.04 LTS
-- Allow HTTP/HTTPS traffic
-
-### 2. SSH into VM and Clone Repo
-
-```bash
 git clone https://github.com/mariukha/termbin-bot.git
 cd termbin-bot
+python3 -m venv venv && source venv/bin/activate
+pip install -r requirements.txt
+
+cp .env.example .env      # put your token there
+set -a; source .env; set +a
+python bot.py
 ```
 
-### 3. Run Setup Script
+The first voice message takes a while because Whisper downloads its model.
+
+## Settings
+
+| Variable | Meaning |
+|---|---|
+| `TERMBIN_BOT_TOKEN` | token from BotFather, required |
+| `OPENROUTER_API_KEY` | key from [OpenRouter](https://openrouter.ai/keys), turns on `/ai` |
+| `ALLOWED_USERS` | Telegram ids that may use the bot, separated by commas |
+| `AI_MODEL` | any OpenRouter model, `meta-llama/llama-3.1-8b-instruct` by default |
+| `WHISPER_MODEL` | `tiny`, `base`, `small`, `medium` or `large` |
+| `OCR_LANGUAGES` | Tesseract languages, `eng+ukr+pol+rus+deu` by default |
+
+Without `ALLOWED_USERS` anyone who finds the bot can use it and spend your OpenRouter credit.
+
+## Run it on a server
+
+On Debian or Ubuntu:
 
 ```bash
-chmod +x setup.sh
-./setup.sh
+sudo git clone https://github.com/mariukha/termbin-bot.git /opt/termbin-bot
+sudo chown -R "$USER" /opt/termbin-bot
+/opt/termbin-bot/deploy/setup.sh
+sudo nano /opt/termbin-bot/.env
+sudo systemctl enable --now termbin-bot
 ```
 
-### 4. Configure and Run
+Logs: `journalctl -u termbin-bot -f`.
+
+## Tests
 
 ```bash
-# Edit service file with your credentials
-nano termbin-bot.service
-# Replace YOUR_USERNAME, tokens, etc.
-
-# Install as systemd service
-sudo cp termbin-bot.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable termbin-bot
-sudo systemctl start termbin-bot
-
-# Check status
-sudo systemctl status termbin-bot
+pip install pytest ruff
+ruff check . && pytest
 ```
 
-## License
+## How it is built
 
-MIT
+`termbin_bot/app.py` connects the Telegram handlers in `handlers.py`. Each job has its own module that knows nothing about Telegram: `termbin.py`, `ocr.py`, `speech.py` and `chat.py`. Conversations are kept in memory, so they are gone after a restart.
+
+MIT licence.

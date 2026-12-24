@@ -1,6 +1,7 @@
 __pycache__/
-*.py[cod]
 .env
-.venv/
 venv/
+.venv/
+.pytest_cache/
+.ruff_cache/
 .DS_Store
